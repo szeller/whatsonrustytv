@@ -13,11 +13,17 @@ pub struct ReqwestClient {
   client: reqwest::Client,
 }
 
-impl ReqwestClient {
-  pub fn new() -> Self {
+impl Default for ReqwestClient {
+  fn default() -> Self {
     Self {
       client: reqwest::Client::new(),
     }
+  }
+}
+
+impl ReqwestClient {
+  pub fn new() -> Self {
+    Self::default()
   }
 }
 

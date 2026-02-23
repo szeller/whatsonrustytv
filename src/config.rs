@@ -25,7 +25,22 @@ pub struct AppConfig {
   pub min_airtime: String,
   #[serde(default)]
   pub show_name_filter: Vec<String>,
-  // Slack config omitted for MVP
+  pub slack: Option<SlackConfig>,
+}
+
+/// Slack configuration.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SlackConfig {
+  pub token: String,
+  pub channel_id: String,
+  #[serde(default = "default_slack_username")]
+  pub username: String,
+  pub icon_emoji: Option<String>,
+}
+
+fn default_slack_username() -> String {
+  "WhatsOnTV".to_string()
 }
 
 fn default_country() -> String {
@@ -47,8 +62,29 @@ impl Default for AppConfig {
       languages: Vec::new(),
       min_airtime: default_min_airtime(),
       show_name_filter: Vec::new(),
+      slack: None,
     }
   }
+}
+
+/// Resolve Slack config from `AppConfig`, with env var overrides.
+/// `SLACK_TOKEN` overrides `config.slack.token`.
+/// `SLACK_CHANNEL` overrides `config.slack.channel_id`.
+pub fn resolve_slack_config(config: &AppConfig) -> Result<SlackConfig> {
+  let base = config
+    .slack
+    .clone()
+    .context("No Slack configuration found in config.json")?;
+
+  let token = std::env::var("SLACK_TOKEN").unwrap_or(base.token);
+  let channel_id = std::env::var("SLACK_CHANNEL").unwrap_or(base.channel_id);
+
+  Ok(SlackConfig {
+    token,
+    channel_id,
+    username: base.username,
+    icon_emoji: base.icon_emoji,
+  })
 }
 
 /// Load config from a JSON file. Returns default config if file doesn't exist.

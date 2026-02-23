@@ -39,4 +39,8 @@ pub struct CliArgs {
   /// Disable colored output
   #[arg(long)]
   pub no_color: bool,
+
+  /// Send output to Slack instead of console
+  #[arg(long)]
+  pub slack: bool,
 }
