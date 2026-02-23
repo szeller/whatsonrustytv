@@ -1,0 +1,59 @@
+[
+  {
+    "id": 2582338,
+    "airtime": "19:00",
+    "season": 56,
+    "number": 26,
+    "show": {
+      "id": 3777,
+      "name": "60 Minutes",
+      "type": "News",
+      "language": "English",
+      "genres": ["News"],
+      "network": {
+        "name": "CBS",
+        "country": { "code": "US" }
+      },
+      "webChannel": null,
+      "summary": "<p>Interviews of the week.</p>"
+    }
+  },
+  {
+    "id": 2609001,
+    "airtime": "21:00",
+    "season": 4,
+    "number": 7,
+    "show": {
+      "id": 44778,
+      "name": "Industry",
+      "type": "Scripted",
+      "language": "English",
+      "genres": ["Drama"],
+      "network": {
+        "name": "HBO",
+        "country": { "code": "US" }
+      },
+      "webChannel": null,
+      "summary": "<p>A drama about young bankers.</p>"
+    }
+  },
+  {
+    "id": 2609002,
+    "airtime": "20:00",
+    "season": 12,
+    "number": 5,
+    "show": {
+      "id": 1234,
+      "name": "The Voice",
+      "type": "Reality",
+      "language": "English",
+      "genres": ["Music"],
+      "network": {
+        "name": "NBC",
+        "country": { "code": "US" }
+      },
+      "webChannel": null,
+      "summary": null
+    }
+  }
+]

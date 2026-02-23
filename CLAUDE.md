@@ -99,10 +99,20 @@ Environment variable overrides:
 
 `tests/common/mod.rs` provides:
 - `ShowBuilder` — Fluent API for building test `Show` instances
+- `ScheduleItemBuilder` — Fluent API for building test `ScheduleItem` instances
+- `network_show_details()` / `web_show_details()` — Helpers for `TvMazeShowDetails`
 - `default_show_options()` — Default `ShowOptions` for integration tests
+- `load_fixture()` — Load JSON fixture files from `tests/fixtures/`
+
+### Fixture Data
+
+`tests/fixtures/` contains sample TVMaze API responses:
+- `network_schedule.json` — Network (broadcast) schedule items
+- `web_schedule.json` — Web (streaming) schedule items
 
 ### Integration Tests
 
 - `tests/filter_pipeline_test.rs` — End-to-end filter pipeline with composed filters
 - `tests/text_output_test.rs` — Full text rendering pipeline
 - `tests/slack_formatter_test.rs` — Full Slack block formatting and JSON serialization
+- `tests/transform_test.rs` — API response transformation with fixtures and builders

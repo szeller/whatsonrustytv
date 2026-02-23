@@ -44,3 +44,110 @@ pub struct CliArgs {
   #[arg(long)]
   pub slack: bool,
 }
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  fn parse(args: &[&str]) -> CliArgs {
+    CliArgs::parse_from(args)
+  }
+
+  #[test]
+  fn test_default_values() {
+    let args = parse(&["whatsontv"]);
+    assert_eq!(args.country, "US");
+    assert!(args.date.is_none());
+    assert!(!args.debug);
+    assert!(!args.no_color);
+    assert!(!args.slack);
+    assert!(args.types.is_empty());
+    assert!(args.networks.is_empty());
+  }
+
+  #[test]
+  fn test_date_short_flag() {
+    let args = parse(&["whatsontv", "-d", "2026-02-22"]);
+    assert_eq!(args.date, Some("2026-02-22".to_string()));
+  }
+
+  #[test]
+  fn test_date_long_flag() {
+    let args = parse(&["whatsontv", "--date", "2026-02-22"]);
+    assert_eq!(args.date, Some("2026-02-22".to_string()));
+  }
+
+  #[test]
+  fn test_country_short_flag() {
+    let args = parse(&["whatsontv", "-c", "GB"]);
+    assert_eq!(args.country, "GB");
+  }
+
+  #[test]
+  fn test_debug_short_flag() {
+    let args = parse(&["whatsontv", "-D"]);
+    assert!(args.debug);
+  }
+
+  #[test]
+  fn test_comma_separated_types() {
+    let args = parse(&["whatsontv", "-t", "Scripted,Reality"]);
+    assert_eq!(args.types, vec!["Scripted", "Reality"]);
+  }
+
+  #[test]
+  fn test_comma_separated_networks() {
+    let args = parse(&["whatsontv", "-n", "HBO,Netflix,CBS"]);
+    assert_eq!(args.networks, vec!["HBO", "Netflix", "CBS"]);
+  }
+
+  #[test]
+  fn test_comma_separated_genres() {
+    let args = parse(&["whatsontv", "-g", "Drama,Comedy"]);
+    assert_eq!(args.genres, vec!["Drama", "Comedy"]);
+  }
+
+  #[test]
+  fn test_comma_separated_languages() {
+    let args = parse(&["whatsontv", "-l", "English,Spanish"]);
+    assert_eq!(args.languages, vec!["English", "Spanish"]);
+  }
+
+  #[test]
+  fn test_slack_flag() {
+    let args = parse(&["whatsontv", "--slack"]);
+    assert!(args.slack);
+  }
+
+  #[test]
+  fn test_no_color_flag() {
+    let args = parse(&["whatsontv", "--no-color"]);
+    assert!(args.no_color);
+  }
+
+  #[test]
+  fn test_min_airtime() {
+    let args = parse(&["whatsontv", "--min-airtime", "20:00"]);
+    assert_eq!(args.min_airtime, Some("20:00".to_string()));
+  }
+
+  #[test]
+  fn test_multiple_flags_combined() {
+    let args = parse(&[
+      "whatsontv",
+      "-d",
+      "2026-01-01",
+      "-c",
+      "GB",
+      "-t",
+      "Scripted",
+      "-D",
+      "--slack",
+    ]);
+    assert_eq!(args.date, Some("2026-01-01".to_string()));
+    assert_eq!(args.country, "GB");
+    assert_eq!(args.types, vec!["Scripted"]);
+    assert!(args.debug);
+    assert!(args.slack);
+  }
+}

@@ -1,0 +1,68 @@
+[
+  {
+    "id": 3001001,
+    "airtime": "",
+    "season": 1,
+    "number": 1,
+    "show": null,
+    "_embedded": {
+      "show": {
+        "id": 55001,
+        "name": "Stream Show",
+        "type": "Scripted",
+        "language": "English",
+        "genres": ["Drama", "Thriller"],
+        "network": null,
+        "webChannel": {
+          "name": "Netflix",
+          "country": null
+        },
+        "summary": "<p>A streaming original.</p>"
+      }
+    }
+  },
+  {
+    "id": 3001002,
+    "airtime": "",
+    "season": 1,
+    "number": 2,
+    "show": null,
+    "_embedded": {
+      "show": {
+        "id": 55001,
+        "name": "Stream Show",
+        "type": "Scripted",
+        "language": "English",
+        "genres": ["Drama", "Thriller"],
+        "network": null,
+        "webChannel": {
+          "name": "Netflix",
+          "country": null
+        },
+        "summary": "<p>A streaming original.</p>"
+      }
+    }
+  },
+  {
+    "id": 3001003,
+    "airtime": "",
+    "season": 1,
+    "number": 3,
+    "show": null,
+    "_embedded": {
+      "show": {
+        "id": 55001,
+        "name": "Stream Show",
+        "type": "Scripted",
+        "language": "English",
+        "genres": ["Drama", "Thriller"],
+        "network": null,
+        "webChannel": {
+          "name": "Netflix",
+          "country": null
+        },
+        "summary": "<p>A streaming original.</p>"
+      }
+    }
+  }
+]
