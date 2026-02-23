@@ -1,0 +1,9 @@
+{
+  "country": "US",
+  "timezone": "America/Los_Angeles",
+  "types": ["Reality", "Scripted"],
+  "languages": ["English"],
+  "networks": ["Discovery", "CBS", "Netflix", "Paramount+", "Peacock", "Hulu", "NBC", "HBO", "MAX", "ABC", "Prime Video", "Disney+", "Apple TV", "Fox"],
+  "minAirtime": "16:00",
+  "showNameFilter": ["days of our lives"]
+}
