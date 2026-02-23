@@ -1,27 +1,18 @@
-mod api;
-mod cli;
-mod config;
-mod error;
-mod filters;
-mod formatters;
-mod models;
-mod utils;
-
 use anyhow::Result;
 use clap::Parser;
 use colored::control::set_override;
 
-use crate::api::client::ReqwestClient;
-use crate::api::transform::transform_schedule;
-use crate::api::tvmaze::{ScheduleItem, network_schedule_url, web_schedule_url};
-use crate::cli::CliArgs;
-use crate::config::{config_file_path, load_config, merge_options};
-use crate::filters::apply_filters;
-use crate::formatters::output::render_output;
-use crate::formatters::style::{ColoredStyle, PlainStyle, StyleService};
-use crate::utils::network::group_by_network;
-
-use api::client::HttpClient;
+use whatsonrustytv::api::client::{HttpClient, ReqwestClient};
+use whatsonrustytv::api::transform::transform_schedule;
+use whatsonrustytv::api::tvmaze::{ScheduleItem, network_schedule_url, web_schedule_url};
+use whatsonrustytv::cli::CliArgs;
+use whatsonrustytv::config::{config_file_path, load_config, merge_options, resolve_slack_config};
+use whatsonrustytv::filters::apply_filters;
+use whatsonrustytv::formatters::output::render_output;
+use whatsonrustytv::formatters::style::{ColoredStyle, PlainStyle, StyleService};
+use whatsonrustytv::slack::client::send_slack_message;
+use whatsonrustytv::slack::formatter::format_slack_blocks;
+use whatsonrustytv::utils::network::group_by_network;
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -93,17 +84,23 @@ async fn main() -> Result<()> {
   // Group by network
   let network_groups = group_by_network(&filtered);
 
-  // Select style service
-  let style: Box<dyn StyleService> = if no_color {
-    Box::new(PlainStyle)
+  if args.slack {
+    // Slack output
+    let slack_config = resolve_slack_config(&config)?;
+    let blocks = format_slack_blocks(&network_groups, &options.date);
+    send_slack_message(&slack_config, blocks, &options.date).await?;
   } else {
-    Box::new(ColoredStyle)
-  };
+    // Console output
+    let style: Box<dyn StyleService> = if no_color {
+      Box::new(PlainStyle)
+    } else {
+      Box::new(ColoredStyle)
+    };
 
-  // Render and print output
-  let output = render_output(&*style, &network_groups, &options.date);
-  for line in &output {
-    println!("{line}");
+    let output = render_output(&*style, &network_groups, &options.date);
+    for line in &output {
+      println!("{line}");
+    }
   }
 
   Ok(())
