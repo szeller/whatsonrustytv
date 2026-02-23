@@ -5,28 +5,28 @@ use serde::de::DeserializeOwned;
 /// Abstraction over HTTP GET requests for testability.
 #[async_trait]
 pub trait HttpClient: Send + Sync {
-    async fn get_json<T: DeserializeOwned + Send>(&self, url: &str) -> Result<T>;
+  async fn get_json<T: DeserializeOwned + Send>(&self, url: &str) -> Result<T>;
 }
 
 /// Production HTTP client using reqwest.
 pub struct ReqwestClient {
-    client: reqwest::Client,
+  client: reqwest::Client,
 }
 
 impl ReqwestClient {
-    pub fn new() -> Self {
-        Self {
-            client: reqwest::Client::new(),
-        }
+  pub fn new() -> Self {
+    Self {
+      client: reqwest::Client::new(),
     }
+  }
 }
 
 #[async_trait]
 impl HttpClient for ReqwestClient {
-    async fn get_json<T: DeserializeOwned + Send>(&self, url: &str) -> Result<T> {
-        tracing::debug!(url, "Fetching JSON");
-        let response = self.client.get(url).send().await?;
-        let data = response.json::<T>().await?;
-        Ok(data)
-    }
+  async fn get_json<T: DeserializeOwned + Send>(&self, url: &str) -> Result<T> {
+    tracing::debug!(url, "Fetching JSON");
+    let response = self.client.get(url).send().await?;
+    let data = response.json::<T>().await?;
+    Ok(data)
+  }
 }
