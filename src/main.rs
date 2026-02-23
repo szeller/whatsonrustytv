@@ -60,7 +60,13 @@ async fn main() -> Result<()> {
   match network_result {
     Ok(items) => {
       tracing::debug!(count = items.len(), "Network schedule items fetched");
-      shows.extend(transform_schedule(&items));
+      let transformed = transform_schedule(&items);
+      tracing::debug!(
+        input = items.len(),
+        output = transformed.len(),
+        "Network schedule transformed"
+      );
+      shows.extend(transformed);
     }
     Err(e) => {
       tracing::error!(error = %e, "Failed to fetch network schedule");
@@ -70,7 +76,13 @@ async fn main() -> Result<()> {
   match web_result {
     Ok(items) => {
       tracing::debug!(count = items.len(), "Web schedule items fetched");
-      shows.extend(transform_schedule(&items));
+      let transformed = transform_schedule(&items);
+      tracing::debug!(
+        input = items.len(),
+        output = transformed.len(),
+        "Web schedule transformed"
+      );
+      shows.extend(transformed);
     }
     Err(e) => {
       tracing::error!(error = %e, "Failed to fetch web schedule");

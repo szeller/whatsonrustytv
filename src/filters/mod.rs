@@ -5,18 +5,29 @@ use regex::Regex;
 use crate::models::options::ShowOptions;
 use crate::models::show::Show;
 use crate::utils::date::convert_time_to_minutes;
+use crate::utils::network::strip_country_code;
 
 /// Apply the full filtering pipeline to a list of shows.
 /// Order matches the TypeScript implementation exactly.
 pub fn apply_filters(shows: Vec<Show>, options: &ShowOptions) -> Vec<Show> {
+  tracing::debug!(initial = shows.len(), "Starting filter pipeline");
   let shows = deduplicate(shows);
+  tracing::debug!(remaining = shows.len(), "After deduplication");
   let shows = filter_valid_episodes(shows);
+  tracing::debug!(remaining = shows.len(), "After valid episode filter");
   let shows = filter_by_type(shows, &options.types);
+  tracing::debug!(remaining = shows.len(), "After type filter");
   let shows = filter_by_network(shows, &options.networks);
+  tracing::debug!(remaining = shows.len(), "After network filter");
   let shows = filter_by_genre(shows, &options.genres);
+  tracing::debug!(remaining = shows.len(), "After genre filter");
   let shows = filter_by_language(shows, &options.languages);
+  tracing::debug!(remaining = shows.len(), "After language filter");
   let shows = filter_by_min_airtime(shows, options.min_airtime.as_deref());
-  filter_by_name_exclusion(shows, &options.exclude_show_names)
+  tracing::debug!(remaining = shows.len(), "After airtime filter");
+  let shows = filter_by_name_exclusion(shows, &options.exclude_show_names);
+  tracing::debug!(remaining = shows.len(), "After name exclusion filter");
+  shows
 }
 
 /// Deduplicate shows by key "{id}-{season}-{number}". First occurrence wins.
@@ -48,12 +59,6 @@ fn filter_by_type(shows: Vec<Show>, types: &[String]) -> Vec<Show> {
     .into_iter()
     .filter(|s| lower_types.contains(&s.show_type.to_lowercase()))
     .collect()
-}
-
-/// Strip country code suffix like " (US)" from a network name.
-fn strip_country_code(network: &str) -> String {
-  let re = Regex::new(r" \([A-Z]{2}\)$").unwrap();
-  re.replace(network, "").to_string()
 }
 
 /// Filter by network (case-insensitive exact match after stripping country codes).

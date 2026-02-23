@@ -1,13 +1,16 @@
 use regex::Regex;
 use std::collections::BTreeMap;
+use std::sync::LazyLock;
 
 use crate::models::show::{NetworkGroups, Show};
 use crate::utils::date::convert_time_to_minutes;
 
+/// Compiled regex for stripping country code suffixes like " (US)".
+static COUNTRY_CODE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r" \([A-Z]{2}\)$").unwrap());
+
 /// Strip country code suffix like " (US)" from a network name for grouping.
 pub fn strip_country_code(network: &str) -> String {
-  let re = Regex::new(r" \([A-Z]{2}\)$").unwrap();
-  re.replace(network, "").to_string()
+  COUNTRY_CODE_RE.replace(network, "").to_string()
 }
 
 /// Group shows by their network name (country codes stripped).
@@ -133,5 +136,51 @@ mod tests {
     assert_eq!(shows[0].name, "Earlier");
     assert_eq!(shows[1].name, "Later");
     assert_eq!(shows[2].name, "Streaming");
+  }
+
+  #[test]
+  fn test_group_by_show_id() {
+    let mut show_a = make_show("Show A", "HBO", Some("21:00"));
+    show_a.id = 100;
+    let mut show_a2 = make_show("Show A", "HBO", Some("22:00"));
+    show_a2.id = 100;
+    let mut show_b = make_show("Show B", "NBC", Some("20:00"));
+    show_b.id = 200;
+
+    let groups = group_by_show_id(&[show_a, show_a2, show_b]);
+    assert_eq!(groups.len(), 2);
+    assert_eq!(groups["100"].len(), 2);
+    assert_eq!(groups["200"].len(), 1);
+  }
+
+  #[test]
+  fn test_all_no_airtime_true() {
+    let shows = vec![
+      make_show("A", "Netflix", None),
+      make_show("B", "Netflix", None),
+    ];
+    assert!(all_no_airtime(&shows));
+  }
+
+  #[test]
+  fn test_all_no_airtime_false() {
+    let shows = vec![
+      make_show("A", "HBO", Some("21:00")),
+      make_show("B", "Netflix", None),
+    ];
+    assert!(!all_no_airtime(&shows));
+  }
+
+  #[test]
+  fn test_all_no_airtime_empty_string() {
+    let shows = vec![make_show("A", "Netflix", Some(""))];
+    assert!(all_no_airtime(&shows));
+  }
+
+  #[test]
+  fn test_group_by_network_empty_network() {
+    let show = make_show("A", "", None);
+    let groups = group_by_network(&[show]);
+    assert!(groups.contains_key("Unknown Network"));
   }
 }

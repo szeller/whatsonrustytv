@@ -22,8 +22,12 @@ fmt:
 coverage:
   cargo tarpaulin --out html --output-dir coverage
 
-# Full CI check (lint + test)
-ci: lint test
+# Check formatting (without modifying)
+fmt-check:
+  cargo fmt --check
+
+# Full CI check (format check + lint + test)
+ci: fmt-check lint test
 
 # Format, lint, and test
 prep: fmt lint test

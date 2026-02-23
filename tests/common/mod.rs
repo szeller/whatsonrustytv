@@ -1,5 +1,8 @@
 #![allow(dead_code)]
 
+use whatsonrustytv::api::tvmaze::{
+  EmbeddedShow, ScheduleItem, TvMazeCountry, TvMazeNetwork, TvMazeShowDetails,
+};
 use whatsonrustytv::models::options::ShowOptions;
 use whatsonrustytv::models::show::Show;
 
@@ -112,5 +115,150 @@ pub fn default_show_options() -> ShowOptions {
     languages: vec!["English".to_string()],
     min_airtime: Some("18:00".to_string()),
     exclude_show_names: vec![],
+  }
+}
+
+/// Load a fixture JSON file from `tests/fixtures/`.
+pub fn load_fixture(name: &str) -> String {
+  let path = format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
+  std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("Failed to load fixture {name}: {e}"))
+}
+
+/// Fluent builder for constructing test `ScheduleItem` instances.
+pub struct ScheduleItemBuilder {
+  id: i64,
+  airtime: Option<String>,
+  season: Option<serde_json::Value>,
+  number: Option<serde_json::Value>,
+  show: Option<TvMazeShowDetails>,
+  embedded: Option<EmbeddedShow>,
+}
+
+impl Default for ScheduleItemBuilder {
+  fn default() -> Self {
+    Self {
+      id: 1,
+      airtime: Some("21:00".to_string()),
+      season: Some(serde_json::Value::Number(1.into())),
+      number: Some(serde_json::Value::Number(1.into())),
+      show: Some(TvMazeShowDetails {
+        id: Some(100),
+        name: Some("Test Show".to_string()),
+        show_type: Some("Scripted".to_string()),
+        language: Some("English".to_string()),
+        genres: Some(vec!["Drama".to_string()]),
+        network: Some(TvMazeNetwork {
+          name: "HBO".to_string(),
+          country: Some(TvMazeCountry {
+            code: "US".to_string(),
+          }),
+        }),
+        web_channel: None,
+        summary: Some("A test show.".to_string()),
+      }),
+      embedded: None,
+    }
+  }
+}
+
+impl ScheduleItemBuilder {
+  pub fn new() -> Self {
+    Self::default()
+  }
+
+  pub fn id(mut self, id: i64) -> Self {
+    self.id = id;
+    self
+  }
+
+  pub fn airtime(mut self, airtime: &str) -> Self {
+    self.airtime = Some(airtime.to_string());
+    self
+  }
+
+  pub fn no_airtime(mut self) -> Self {
+    self.airtime = Some(String::new());
+    self
+  }
+
+  pub fn season(mut self, season: i32) -> Self {
+    self.season = Some(serde_json::Value::Number(season.into()));
+    self
+  }
+
+  pub fn number(mut self, number: i32) -> Self {
+    self.number = Some(serde_json::Value::Number(number.into()));
+    self
+  }
+
+  pub fn show_details(mut self, details: TvMazeShowDetails) -> Self {
+    self.show = Some(details);
+    self.embedded = None;
+    self
+  }
+
+  pub fn embedded_show(mut self, details: TvMazeShowDetails) -> Self {
+    self.embedded = Some(EmbeddedShow { show: details });
+    self.show = None;
+    self
+  }
+
+  pub fn no_show(mut self) -> Self {
+    self.show = None;
+    self.embedded = None;
+    self
+  }
+
+  pub fn build(self) -> ScheduleItem {
+    ScheduleItem {
+      id: self.id,
+      airtime: self.airtime,
+      season: self.season,
+      number: self.number,
+      show: self.show,
+      embedded: self.embedded,
+    }
+  }
+}
+
+/// Helper to build a `TvMazeShowDetails` for network shows.
+pub fn network_show_details(
+  id: i64,
+  name: &str,
+  show_type: &str,
+  network_name: &str,
+  country_code: &str,
+) -> TvMazeShowDetails {
+  TvMazeShowDetails {
+    id: Some(id),
+    name: Some(name.to_string()),
+    show_type: Some(show_type.to_string()),
+    language: Some("English".to_string()),
+    genres: Some(vec!["Drama".to_string()]),
+    network: Some(TvMazeNetwork {
+      name: network_name.to_string(),
+      country: Some(TvMazeCountry {
+        code: country_code.to_string(),
+      }),
+    }),
+    web_channel: None,
+    summary: None,
+  }
+}
+
+/// Helper to build a `TvMazeShowDetails` for streaming/web shows.
+pub fn web_show_details(id: i64, name: &str, channel_name: &str) -> TvMazeShowDetails {
+  TvMazeShowDetails {
+    id: Some(id),
+    name: Some(name.to_string()),
+    show_type: Some("Scripted".to_string()),
+    language: Some("English".to_string()),
+    genres: Some(vec!["Drama".to_string()]),
+    network: None,
+    web_channel: Some(TvMazeNetwork {
+      name: channel_name.to_string(),
+      country: None,
+    }),
+    summary: None,
   }
 }
