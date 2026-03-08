@@ -352,4 +352,26 @@ mod tests {
     let config: AppConfig = serde_json::from_str(json).unwrap();
     assert_eq!(config.show_name_filter, vec!["days of our lives"]);
   }
+
+  #[test]
+  fn test_merge_options_genre_passthrough() {
+    let config = AppConfig {
+      genres: vec!["Drama".to_string(), "Comedy".to_string()],
+      ..AppConfig::default()
+    };
+    let args = default_cli_args();
+    let opts = merge_options(&config, &args);
+    assert_eq!(opts.genres, vec!["Drama", "Comedy"]);
+  }
+
+  #[test]
+  fn test_merge_options_exclude_names_from_config() {
+    let config = AppConfig {
+      show_name_filter: vec!["Bad Show".to_string()],
+      ..AppConfig::default()
+    };
+    let args = default_cli_args();
+    let opts = merge_options(&config, &args);
+    assert_eq!(opts.exclude_show_names, vec!["Bad Show"]);
+  }
 }

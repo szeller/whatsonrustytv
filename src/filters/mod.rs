@@ -237,4 +237,40 @@ mod tests {
     assert_eq!(result.len(), 1);
     assert_eq!(result[0].name, "Good Show");
   }
+
+  #[test]
+  fn test_filter_by_genre_any_match() {
+    let mut show = make_show(1, "Show A", "Scripted", "HBO");
+    show.genres = vec!["Drama".to_string(), "Thriller".to_string()];
+    let shows = vec![show];
+    let result = filter_by_genre(shows, &["Thriller".to_string()]);
+    assert_eq!(result.len(), 1);
+  }
+
+  #[test]
+  fn test_filter_by_language_none_excluded() {
+    let mut show = make_show(1, "Foreign Show", "Scripted", "HBO");
+    show.language = None;
+    let shows = vec![show];
+    let result = filter_by_language(shows, &["English".to_string()]);
+    assert!(result.is_empty());
+  }
+
+  #[test]
+  fn test_filter_by_type_case_insensitive() {
+    let shows = vec![make_show(1, "Show A", "Scripted", "HBO")];
+    let result = filter_by_type(shows, &["scripted".to_string()]);
+    assert_eq!(result.len(), 1);
+  }
+
+  #[test]
+  fn test_name_exclusion_regex_pattern() {
+    let shows = vec![
+      make_show(1, "The Bachelor", "Reality", "ABC"),
+      make_show(2, "Industry", "Scripted", "HBO"),
+    ];
+    let result = filter_by_name_exclusion(shows, &["^The .*".to_string()]);
+    assert_eq!(result.len(), 1);
+    assert_eq!(result[0].name, "Industry");
+  }
 }

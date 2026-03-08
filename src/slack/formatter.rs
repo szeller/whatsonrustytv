@@ -1,10 +1,8 @@
-use std::collections::HashSet;
-
 use crate::models::show::{NetworkGroups, Show};
 use crate::slack::types::{SlackBlock, SlackTextObject};
 use crate::utils::date::format_time_with_period;
-use crate::utils::episode::{format_episode_info, format_episode_ranges};
-use crate::utils::network::{all_no_airtime, group_by_show_id, sort_shows_by_time};
+use crate::utils::episode::format_episode_info;
+use crate::utils::formatting::{ConsolidatedShow, consolidate_shows};
 
 /// Format a single show as a Slack bullet point.
 fn format_show_bullet(show: &Show) -> String {
@@ -19,44 +17,22 @@ fn format_show_bullet(show: &Show) -> String {
   }
 }
 
-/// Format multiple episodes (no airtime) as a single bullet with episode range.
-fn format_episode_range_bullet(shows: &[Show]) -> String {
-  let mut sorted = shows.to_vec();
-  sorted.sort_by(|a, b| a.season.cmp(&b.season).then(a.number.cmp(&b.number)));
-  let range = format_episode_ranges(&sorted);
-  let name = &sorted[0].name;
-  format!("\u{2022} {name} {range}")
-}
-
 /// Format all shows within a single network as bullet lines.
 fn format_network_bullets(shows: &[Show]) -> String {
-  let mut sorted = shows.to_vec();
-  sort_shows_by_time(&mut sorted);
-
-  let show_groups = group_by_show_id(&sorted);
-  let mut processed_ids = HashSet::new();
   let mut bullets = Vec::new();
 
-  for show in &sorted {
-    let show_id = show.id.to_string();
-    if processed_ids.contains(&show_id) {
-      continue;
-    }
-    processed_ids.insert(show_id.clone());
-
-    let Some(group) = show_groups.get(&show_id) else {
-      continue;
-    };
-
-    if group.len() == 1 {
-      bullets.push(format_show_bullet(show));
-    } else if all_no_airtime(group) {
-      bullets.push(format_episode_range_bullet(group));
-    } else {
-      let mut eps = group.clone();
-      sort_shows_by_time(&mut eps);
-      for ep in &eps {
-        bullets.push(format_show_bullet(ep));
+  for consolidated in consolidate_shows(shows) {
+    match consolidated {
+      ConsolidatedShow::Single(show) => {
+        bullets.push(format_show_bullet(&show));
+      }
+      ConsolidatedShow::EpisodeRange { show, range } => {
+        bullets.push(format!("\u{2022} {} {range}", show.name));
+      }
+      ConsolidatedShow::MultiEpisode(eps) => {
+        for ep in &eps {
+          bullets.push(format_show_bullet(ep));
+        }
       }
     }
   }
@@ -146,16 +122,14 @@ mod tests {
   }
 
   #[test]
-  fn test_format_episode_range_bullet() {
+  fn test_episode_range_via_network_bullets() {
     let shows = vec![
       make_show(1, "Binge Show", "Netflix", None, 1, 1),
       make_show(1, "Binge Show", "Netflix", None, 1, 2),
       make_show(1, "Binge Show", "Netflix", None, 1, 3),
     ];
-    assert_eq!(
-      format_episode_range_bullet(&shows),
-      "\u{2022} Binge Show S01E01-03"
-    );
+    let bullets = format_network_bullets(&shows);
+    assert_eq!(bullets, "\u{2022} Binge Show S01E01-03");
   }
 
   #[test]

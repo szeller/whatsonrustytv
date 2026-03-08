@@ -44,6 +44,9 @@ impl HttpClient for ReqwestClient {
       elapsed_ms = u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
       "API response received"
     );
+    if !status.is_success() {
+      anyhow::bail!("HTTP {status} from {url}");
+    }
     let data = serde_json::from_str(&body)?;
     Ok(data)
   }

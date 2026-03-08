@@ -1,11 +1,18 @@
 use clap::Parser;
 
+/// Validate that a date string is in YYYY-MM-DD format and represents a real calendar date.
+fn parse_date(s: &str) -> Result<String, String> {
+  chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d")
+    .map(|_| s.to_string())
+    .map_err(|_| format!("invalid date '{s}': expected YYYY-MM-DD format (e.g. 2026-03-07)"))
+}
+
 /// TV schedule viewer — shows what's on TV today.
 #[derive(Parser, Debug)]
 #[command(name = "whatsontv", version, about)]
 pub struct CliArgs {
   /// Date in YYYY-MM-DD format (default: today)
-  #[arg(short = 'd', long)]
+  #[arg(short = 'd', long, value_parser = parse_date)]
   pub date: Option<String>,
 
   /// Country code (e.g., US, GB, CA)
@@ -129,6 +136,31 @@ mod tests {
   fn test_min_airtime() {
     let args = parse(&["whatsontv", "--min-airtime", "20:00"]);
     assert_eq!(args.min_airtime, Some("20:00".to_string()));
+  }
+
+  #[test]
+  fn test_parse_date_valid() {
+    assert_eq!(parse_date("2026-03-07"), Ok("2026-03-07".to_string()));
+  }
+
+  #[test]
+  fn test_parse_date_invalid_format() {
+    assert!(parse_date("03-07-2026").is_err());
+  }
+
+  #[test]
+  fn test_parse_date_invalid_calendar_date() {
+    assert!(parse_date("2026-02-30").is_err());
+  }
+
+  #[test]
+  fn test_parse_date_wrong_separator() {
+    assert!(parse_date("2026/03/07").is_err());
+  }
+
+  #[test]
+  fn test_parse_date_not_a_date() {
+    assert!(parse_date("bad-date").is_err());
   }
 
   #[test]
