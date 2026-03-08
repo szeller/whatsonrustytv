@@ -9,7 +9,8 @@ fn test_cli_help() {
     .success()
     .stdout(predicate::str::contains("TV show schedules"))
     .stdout(predicate::str::contains("--date"))
-    .stdout(predicate::str::contains("--slack"));
+    .stdout(predicate::str::contains("--slack"))
+    .stdout(predicate::str::contains("--json-log"));
 }
 
 #[test]

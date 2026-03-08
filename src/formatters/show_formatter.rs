@@ -125,4 +125,27 @@ mod tests {
     assert_eq!(output.len(), 3);
     assert!(output[2].contains("S01E01-03"));
   }
+
+  #[test]
+  fn test_format_network_empty_shows() {
+    let style = PlainStyle;
+    let output = format_network(&style, "HBO", &[]);
+    // Header only: network name + separator
+    assert_eq!(output.len(), 2);
+    assert!(output[0].contains("HBO:"));
+  }
+
+  #[test]
+  fn test_format_network_multi_episode_with_airtime() {
+    let style = PlainStyle;
+    let shows = vec![
+      make_show(1, "Show", Some("21:00"), 1, 1),
+      make_show(1, "Show", Some("22:00"), 1, 2),
+    ];
+    let output = format_network(&style, "HBO", &shows);
+    // Header (2 lines) + 2 separate episode lines
+    assert_eq!(output.len(), 4);
+    assert!(output[2].contains("21:00"));
+    assert!(output[3].contains("22:00"));
+  }
 }

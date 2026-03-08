@@ -23,12 +23,23 @@ async fn main() -> Result<()> {
 
   // Init tracing
   let filter = if args.debug { "debug" } else { "warn" };
-  tracing_subscriber::fmt()
-    .with_env_filter(
-      tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| filter.into()),
-    )
-    .with_target(false)
-    .init();
+  let env_filter =
+    tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| filter.into());
+  let json_log =
+    args.json_log || std::env::var("LOG_FORMAT").is_ok_and(|v| v.eq_ignore_ascii_case("json"));
+
+  if json_log {
+    tracing_subscriber::fmt()
+      .json()
+      .with_env_filter(env_filter)
+      .with_target(false)
+      .init();
+  } else {
+    tracing_subscriber::fmt()
+      .with_env_filter(env_filter)
+      .with_target(false)
+      .init();
+  }
 
   // Load config and merge with CLI args
   let config_path = config_file_path();

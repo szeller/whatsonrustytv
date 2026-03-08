@@ -185,6 +185,7 @@ mod tests {
       min_airtime: None,
       debug: false,
       no_color: false,
+      json_log: false,
       slack: false,
     }
   }

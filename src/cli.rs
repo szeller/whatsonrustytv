@@ -10,6 +10,7 @@ fn parse_date(s: &str) -> Result<String, String> {
 /// TV schedule viewer — shows what's on TV today.
 #[derive(Parser, Debug)]
 #[command(name = "whatsontv", version, about)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct CliArgs {
   /// Date in YYYY-MM-DD format (default: today)
   #[arg(short = 'd', long, value_parser = parse_date)]
@@ -47,6 +48,10 @@ pub struct CliArgs {
   #[arg(long)]
   pub no_color: bool,
 
+  /// Output logs as JSON (for Lambda/CloudWatch)
+  #[arg(long)]
+  pub json_log: bool,
+
   /// Send output to Slack instead of console
   #[arg(long)]
   pub slack: bool,
@@ -67,6 +72,7 @@ mod tests {
     assert!(args.date.is_none());
     assert!(!args.debug);
     assert!(!args.no_color);
+    assert!(!args.json_log);
     assert!(!args.slack);
     assert!(args.types.is_empty());
     assert!(args.networks.is_empty());
@@ -161,6 +167,12 @@ mod tests {
   #[test]
   fn test_parse_date_not_a_date() {
     assert!(parse_date("bad-date").is_err());
+  }
+
+  #[test]
+  fn test_json_log_flag() {
+    let args = parse(&["whatsontv", "--json-log"]);
+    assert!(args.json_log);
   }
 
   #[test]
