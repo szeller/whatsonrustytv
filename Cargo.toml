@@ -16,7 +16,7 @@ chrono-tz = "0.10"
 regex = "1"
 anyhow = "1"
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 async-trait = "0.1"
 
 [dev-dependencies]
@@ -33,4 +33,5 @@ missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 module_name_repetitions = "allow"
 must_use_candidate = "allow"
+struct_excessive_bools = "allow"
 struct_field_names = "allow"
