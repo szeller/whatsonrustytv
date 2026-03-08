@@ -14,16 +14,17 @@ use api::transform::transform_schedule;
 use api::tvmaze::{ScheduleItem, network_schedule_url, web_schedule_url};
 use filters::apply_filters;
 use models::options::ShowOptions;
-use models::show::{NetworkGroups, Show};
+use models::show::NetworkGroups;
 use utils::network::group_by_network;
 
 /// Run the full schedule pipeline: fetch → transform → filter → group.
 ///
-/// Returns the filtered shows and their network groupings.
+/// Returns the network groupings. If one endpoint fails, results from the
+/// other are still returned. Returns an error only when both fetches fail.
 pub async fn run_schedule_pipeline(
   client: &(impl HttpClient + ?Sized),
   options: &ShowOptions,
-) -> Result<(Vec<Show>, NetworkGroups)> {
+) -> Result<NetworkGroups> {
   let network_url = network_schedule_url(&options.date, &options.country);
   let web_url = web_schedule_url(&options.date);
 
@@ -35,6 +36,8 @@ pub async fn run_schedule_pipeline(
   );
 
   let mut shows = Vec::new();
+  let mut network_err = None;
+  let mut web_err = None;
 
   match network_result {
     Ok(items) => {
@@ -49,6 +52,7 @@ pub async fn run_schedule_pipeline(
     }
     Err(e) => {
       tracing::error!(error = %e, "Failed to fetch network schedule");
+      network_err = Some(e);
     }
   }
 
@@ -65,13 +69,16 @@ pub async fn run_schedule_pipeline(
     }
     Err(e) => {
       tracing::error!(error = %e, "Failed to fetch web schedule");
+      web_err = Some(e);
     }
+  }
+
+  if let (Some(net_err), Some(web_err)) = (network_err, web_err) {
+    anyhow::bail!("Both schedule fetches failed: network: {net_err}, web: {web_err}");
   }
 
   let filtered = apply_filters(shows, options);
   tracing::debug!(count = filtered.len(), "Shows after filtering");
 
-  let network_groups = group_by_network(&filtered);
-
-  Ok((filtered, network_groups))
+  Ok(group_by_network(&filtered))
 }

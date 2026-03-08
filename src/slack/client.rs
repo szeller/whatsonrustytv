@@ -22,6 +22,7 @@ pub async fn send_slack_message(
 }
 
 /// Send a Slack message to a specific API URL. Exposed for testing.
+#[doc(hidden)]
 pub async fn send_slack_message_to(
   api_url: &str,
   config: &SlackConfig,
@@ -44,6 +45,11 @@ pub async fn send_slack_message_to(
     .send()
     .await
     .context("Failed to send Slack message")?;
+
+  let status = response.status();
+  if !status.is_success() {
+    bail!("Slack API HTTP {status}");
+  }
 
   let api_response: SlackApiResponse = response
     .json()

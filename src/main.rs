@@ -39,7 +39,7 @@ async fn main() -> Result<()> {
 
   // Run the schedule pipeline
   let client = ReqwestClient::new();
-  let (_filtered, network_groups) = run_schedule_pipeline(&client, &options).await?;
+  let network_groups = run_schedule_pipeline(&client, &options).await?;
 
   if args.slack {
     // Slack output

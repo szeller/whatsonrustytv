@@ -77,8 +77,12 @@ async fn test_send_slack_message_http_failure() {
   let config = test_slack_config();
   let result = send_slack_message_to(&server.uri(), &config, test_blocks(), "2026-03-07").await;
 
-  // HTTP 500 body can't be parsed as SlackApiResponse JSON, so this should fail
-  assert!(result.is_err());
+  // HTTP status check catches 500 before JSON parsing is attempted
+  let err = result.unwrap_err();
+  assert!(
+    err.to_string().contains("Slack API HTTP"),
+    "Should fail with HTTP status error: {err}"
+  );
 }
 
 #[tokio::test]

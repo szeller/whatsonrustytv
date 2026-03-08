@@ -1,6 +1,5 @@
 #![allow(dead_code)]
 
-use std::collections::HashMap;
 use std::sync::Mutex;
 
 use anyhow::Result;
@@ -15,14 +14,15 @@ use whatsonrustytv::models::options::ShowOptions;
 use whatsonrustytv::models::show::Show;
 
 /// A fake HTTP client for testing that returns canned responses by URL pattern.
+/// Patterns are matched longest-first to avoid ambiguous substring matches.
 pub struct FakeHttpClient {
-  responses: Mutex<HashMap<String, Result<String, String>>>,
+  responses: Mutex<Vec<(String, Result<String, String>)>>,
 }
 
 impl FakeHttpClient {
   pub fn new() -> Self {
     Self {
-      responses: Mutex::new(HashMap::new()),
+      responses: Mutex::new(Vec::new()),
     }
   }
 
@@ -32,7 +32,7 @@ impl FakeHttpClient {
       .responses
       .lock()
       .unwrap()
-      .insert(pattern.to_string(), Ok(json.to_string()));
+      .push((pattern.to_string(), Ok(json.to_string())));
     self
   }
 
@@ -42,7 +42,7 @@ impl FakeHttpClient {
       .responses
       .lock()
       .unwrap()
-      .insert(pattern.to_string(), Err(error_msg.to_string()));
+      .push((pattern.to_string(), Err(error_msg.to_string())));
     self
   }
 }
@@ -51,8 +51,11 @@ impl FakeHttpClient {
 impl HttpClient for FakeHttpClient {
   async fn get_json<T: DeserializeOwned + Send>(&self, url: &str) -> Result<T> {
     let responses = self.responses.lock().unwrap();
-    for (pattern, result) in responses.iter() {
-      if url.contains(pattern) {
+    // Sort by descending pattern length to match most-specific pattern first.
+    let mut sorted: Vec<_> = responses.iter().collect();
+    sorted.sort_by(|a, b| b.0.len().cmp(&a.0.len()));
+    for (pattern, result) in sorted {
+      if url.contains(pattern.as_str()) {
         return match result {
           Ok(json) => Ok(serde_json::from_str(json)?),
           Err(msg) => Err(anyhow::anyhow!("{msg}")),
