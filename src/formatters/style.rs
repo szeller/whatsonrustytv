@@ -57,3 +57,37 @@ impl StyleService for PlainStyle {
     text.to_string()
   }
 }
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use colored::control::set_override;
+
+  fn with_color<F: FnOnce()>(f: F) {
+    set_override(true);
+    f();
+    set_override(false);
+  }
+
+  #[test]
+  fn test_colored_style_methods_contain_text() {
+    let style = ColoredStyle;
+    with_color(|| {
+      assert!(style.bold("hello").contains("hello"));
+      assert!(style.dim("hello").contains("hello"));
+      assert!(style.green("hello").contains("hello"));
+      assert!(style.yellow("hello").contains("hello"));
+      assert!(style.bold_cyan("hello").contains("hello"));
+      assert!(style.magenta("hello").contains("hello"));
+    });
+  }
+
+  #[test]
+  fn test_colored_style_adds_ansi_codes() {
+    let style = ColoredStyle;
+    with_color(|| {
+      assert!(style.bold("x").contains("\x1b["));
+      assert!(style.green("x").contains("\x1b["));
+    });
+  }
+}
