@@ -18,6 +18,16 @@ pub async fn send_slack_message(
   blocks: Vec<SlackBlock>,
   date: &str,
 ) -> Result<()> {
+  send_slack_message_to(SLACK_API_URL, config, blocks, date).await
+}
+
+/// Send a Slack message to a specific API URL. Exposed for testing.
+pub async fn send_slack_message_to(
+  api_url: &str,
+  config: &SlackConfig,
+  blocks: Vec<SlackBlock>,
+  date: &str,
+) -> Result<()> {
   let payload = SlackMessagePayload {
     channel: config.channel_id.clone(),
     text: format!("TV Shows for {date}"),
@@ -28,7 +38,7 @@ pub async fn send_slack_message(
 
   let client = reqwest::Client::new();
   let response = client
-    .post(SLACK_API_URL)
+    .post(api_url)
     .bearer_auth(&config.token)
     .json(&payload)
     .send()
