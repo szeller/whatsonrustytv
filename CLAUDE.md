@@ -11,6 +11,7 @@ just build        # Build the project (cargo build)
 just run          # Run the CLI (cargo run --)
 just run -d 2026-02-22  # Run with arguments
 just run --slack  # Send to Slack
+just run -D --json-log  # Debug with JSON log output
 ```
 
 ### Testing
@@ -92,6 +93,7 @@ Environment variable overrides:
 - `SLACK_TOKEN` — Overrides `slack.token`
 - `SLACK_CHANNEL` — Overrides `slack.channelId`
 - `NO_COLOR` — Disables colored output
+- `LOG_FORMAT` — Set to `json` for structured JSON log output (for Lambda/CloudWatch)
 
 ## Testing
 

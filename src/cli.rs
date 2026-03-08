@@ -10,6 +10,7 @@ fn parse_date(s: &str) -> Result<String, String> {
 /// TV schedule viewer — shows what's on TV today.
 #[derive(Parser, Debug)]
 #[command(name = "whatsontv", version, about)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct CliArgs {
   /// Date in YYYY-MM-DD format (default: today)
   #[arg(short = 'd', long, value_parser = parse_date)]
@@ -71,6 +72,7 @@ mod tests {
     assert!(args.date.is_none());
     assert!(!args.debug);
     assert!(!args.no_color);
+    assert!(!args.json_log);
     assert!(!args.slack);
     assert!(args.types.is_empty());
     assert!(args.networks.is_empty());
