@@ -1,10 +1,69 @@
 #![allow(dead_code)]
 
+use std::collections::HashMap;
+use std::sync::Mutex;
+
+use anyhow::Result;
+use async_trait::async_trait;
+use serde::de::DeserializeOwned;
+
+use whatsonrustytv::api::client::HttpClient;
 use whatsonrustytv::api::tvmaze::{
   EmbeddedShow, ScheduleItem, TvMazeCountry, TvMazeNetwork, TvMazeShowDetails,
 };
 use whatsonrustytv::models::options::ShowOptions;
 use whatsonrustytv::models::show::Show;
+
+/// A fake HTTP client for testing that returns canned responses by URL pattern.
+pub struct FakeHttpClient {
+  responses: Mutex<HashMap<String, Result<String, String>>>,
+}
+
+impl FakeHttpClient {
+  pub fn new() -> Self {
+    Self {
+      responses: Mutex::new(HashMap::new()),
+    }
+  }
+
+  /// Register a successful JSON response for URLs containing the given pattern.
+  pub fn on_url_containing(self, pattern: &str, json: &str) -> Self {
+    self
+      .responses
+      .lock()
+      .unwrap()
+      .insert(pattern.to_string(), Ok(json.to_string()));
+    self
+  }
+
+  /// Register an error response for URLs containing the given pattern.
+  pub fn on_url_containing_error(self, pattern: &str, error_msg: &str) -> Self {
+    self
+      .responses
+      .lock()
+      .unwrap()
+      .insert(pattern.to_string(), Err(error_msg.to_string()));
+    self
+  }
+}
+
+#[async_trait]
+impl HttpClient for FakeHttpClient {
+  async fn get_json<T: DeserializeOwned + Send>(&self, url: &str) -> Result<T> {
+    let responses = self.responses.lock().unwrap();
+    for (pattern, result) in responses.iter() {
+      if url.contains(pattern) {
+        return match result {
+          Ok(json) => Ok(serde_json::from_str(json)?),
+          Err(msg) => Err(anyhow::anyhow!("{msg}")),
+        };
+      }
+    }
+    Err(anyhow::anyhow!(
+      "No fake response registered for URL: {url}"
+    ))
+  }
+}
 
 /// Fluent builder for constructing test `Show` instances.
 pub struct ShowBuilder {

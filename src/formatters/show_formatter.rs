@@ -1,9 +1,7 @@
-use std::collections::HashSet;
-
 use crate::formatters::style::StyleService;
 use crate::models::show::Show;
-use crate::utils::episode::{format_episode_info, format_episode_ranges};
-use crate::utils::network::{all_no_airtime, group_by_show_id, sort_shows_by_time};
+use crate::utils::episode::format_episode_info;
+use crate::utils::formatting::{ConsolidatedShow, consolidate_shows};
 
 const NO_AIRTIME: &str = "N/A";
 
@@ -53,45 +51,20 @@ pub fn format_network(style: &dyn StyleService, network: &str, shows: &[Show]) -
 
   let mut output = format_network_header(style, network);
 
-  // Sort shows by time
-  let mut sorted = shows.to_vec();
-  sort_shows_by_time(&mut sorted);
-
-  // Group by show ID
-  let show_groups = group_by_show_id(&sorted);
-
-  // Track which show IDs we've already processed
-  let mut processed_ids = HashSet::new();
-
-  for show in &sorted {
-    let show_id = show.id.to_string();
-    if processed_ids.contains(&show_id) {
-      continue;
-    }
-    processed_ids.insert(show_id.clone());
-
-    let Some(group) = show_groups.get(&show_id) else {
-      continue;
-    };
-
-    if group.len() == 1 {
-      // Single episode
-      let has_airtime = show.airtime.as_deref().is_some_and(|a| !a.is_empty());
-      output.push(format_show_line(style, show, has_airtime, None));
-    } else if all_no_airtime(group) {
-      // Multiple episodes, all without airtime -> episode range
-      let mut eps = group.clone();
-      eps.sort_by(|a, b| a.season.cmp(&b.season).then(a.number.cmp(&b.number)));
-      let range = format_episode_ranges(&eps);
-      let first = &eps[0];
-      output.push(format_show_line(style, first, true, Some(&range)));
-    } else {
-      // Multiple episodes with different airtimes -> separate lines
-      let mut eps = group.clone();
-      sort_shows_by_time(&mut eps);
-      for ep in &eps {
-        let has_airtime = ep.airtime.as_deref().is_some_and(|a| !a.is_empty());
-        output.push(format_show_line(style, ep, has_airtime, None));
+  for consolidated in consolidate_shows(shows) {
+    match consolidated {
+      ConsolidatedShow::Single(show) => {
+        let has_airtime = show.airtime.as_deref().is_some_and(|a| !a.is_empty());
+        output.push(format_show_line(style, &show, has_airtime, None));
+      }
+      ConsolidatedShow::EpisodeRange { show, range } => {
+        output.push(format_show_line(style, &show, true, Some(&range)));
+      }
+      ConsolidatedShow::MultiEpisode(eps) => {
+        for ep in &eps {
+          let has_airtime = ep.airtime.as_deref().is_some_and(|a| !a.is_empty());
+          output.push(format_show_line(style, ep, has_airtime, None));
+        }
       }
     }
   }

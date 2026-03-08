@@ -2,17 +2,14 @@ use anyhow::Result;
 use clap::Parser;
 use colored::control::set_override;
 
-use whatsonrustytv::api::client::{HttpClient, ReqwestClient};
-use whatsonrustytv::api::transform::transform_schedule;
-use whatsonrustytv::api::tvmaze::{ScheduleItem, network_schedule_url, web_schedule_url};
+use whatsonrustytv::api::client::ReqwestClient;
 use whatsonrustytv::cli::CliArgs;
 use whatsonrustytv::config::{config_file_path, load_config, merge_options, resolve_slack_config};
-use whatsonrustytv::filters::apply_filters;
 use whatsonrustytv::formatters::output::render_output;
 use whatsonrustytv::formatters::style::{ColoredStyle, PlainStyle, StyleService};
+use whatsonrustytv::run_schedule_pipeline;
 use whatsonrustytv::slack::client::send_slack_message;
 use whatsonrustytv::slack::formatter::format_slack_blocks;
-use whatsonrustytv::utils::network::group_by_network;
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -40,61 +37,9 @@ async fn main() -> Result<()> {
 
   tracing::debug!(?options, "Merged options");
 
-  // Build HTTP client
+  // Run the schedule pipeline
   let client = ReqwestClient::new();
-
-  // Fetch both schedules in parallel
-  let network_url = network_schedule_url(&options.date, &options.country);
-  let web_url = web_schedule_url(&options.date);
-
-  tracing::debug!(network_url, web_url, "Fetching schedules");
-
-  let (network_result, web_result) = tokio::join!(
-    client.get_json::<Vec<ScheduleItem>>(&network_url),
-    client.get_json::<Vec<ScheduleItem>>(&web_url),
-  );
-
-  // Transform raw responses to domain Shows
-  let mut shows = Vec::new();
-
-  match network_result {
-    Ok(items) => {
-      tracing::debug!(count = items.len(), "Network schedule items fetched");
-      let transformed = transform_schedule(&items);
-      tracing::debug!(
-        input = items.len(),
-        output = transformed.len(),
-        "Network schedule transformed"
-      );
-      shows.extend(transformed);
-    }
-    Err(e) => {
-      tracing::error!(error = %e, "Failed to fetch network schedule");
-    }
-  }
-
-  match web_result {
-    Ok(items) => {
-      tracing::debug!(count = items.len(), "Web schedule items fetched");
-      let transformed = transform_schedule(&items);
-      tracing::debug!(
-        input = items.len(),
-        output = transformed.len(),
-        "Web schedule transformed"
-      );
-      shows.extend(transformed);
-    }
-    Err(e) => {
-      tracing::error!(error = %e, "Failed to fetch web schedule");
-    }
-  }
-
-  // Apply filter pipeline
-  let filtered = apply_filters(shows, &options);
-  tracing::debug!(count = filtered.len(), "Shows after filtering");
-
-  // Group by network
-  let network_groups = group_by_network(&filtered);
+  let (_filtered, network_groups) = run_schedule_pipeline(&client, &options).await?;
 
   if args.slack {
     // Slack output
