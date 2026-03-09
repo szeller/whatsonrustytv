@@ -1,5 +1,6 @@
 /target
 /coverage
 tarpaulin-report.html
+config.json
 samconfig.toml
 .aws-sam/

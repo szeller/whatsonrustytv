@@ -1,0 +1,15 @@
+{
+  "country": "US",
+  "timezone": "America/Los_Angeles",
+  "types": ["Reality", "Scripted"],
+  "languages": ["English"],
+  "networks": ["HBO", "Netflix", "ABC", "NBC", "CBS", "Fox"],
+  "minAirtime": "16:00",
+  "showNameFilter": [],
+  "slack": {
+    "token": "xoxb-your-token-here",
+    "channelId": "C00000000",
+    "username": "WhatsOnTV",
+    "icon_emoji": ":tv:"
+  }
+}

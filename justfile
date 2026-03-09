@@ -40,17 +40,29 @@ hook-install:
 lambda-build:
   cargo lambda build --release --arm64 --features lambda --bin lambda
 
-# Deploy Lambda via SAM (reads config.json, requires SLACK_TOKEN and SLACK_CHANNEL env vars)
+# Deploy Lambda via SAM (reads all config from config.json, including slack)
 lambda-deploy: lambda-build
   #!/usr/bin/env bash
   set -euo pipefail
-  # Build params file from config.json + env vars (avoids SAM JSON quoting issues)
+  # Read slack and app config from config.json (single source of truth)
+  SLACK_TOKEN=$(jq -r '.slack.token' config.json)
+  SLACK_CHANNEL=$(jq -r '.slack.channelId' config.json)
+  SLACK_USERNAME=$(jq -r '.slack.username // "WhatsOnTV"' config.json)
+  SLACK_ICON_EMOJI=$(jq -r '.slack.icon_emoji // ":tv:"' config.json)
+  APP_CONFIG=$(jq -c 'del(.slack)' config.json)
+  if [ "$SLACK_TOKEN" = "null" ] || [ -z "$SLACK_TOKEN" ]; then
+    echo "Error: slack.token not found in config.json" >&2; exit 1
+  fi
+  if [ "$SLACK_CHANNEL" = "null" ] || [ -z "$SLACK_CHANNEL" ]; then
+    echo "Error: slack.channelId not found in config.json" >&2; exit 1
+  fi
+  # Build CloudFormation params file (avoids SAM JSON quoting issues)
   jq -n \
-    --arg token "${SLACK_TOKEN}" \
-    --arg channel "${SLACK_CHANNEL}" \
-    --arg username "${SLACK_USERNAME:-WhatsOnTV}" \
-    --arg emoji "${SLACK_ICON_EMOJI:-:tv:}" \
-    --arg config "$(jq -c 'del(.slack)' config.json)" \
+    --arg token "$SLACK_TOKEN" \
+    --arg channel "$SLACK_CHANNEL" \
+    --arg username "$SLACK_USERNAME" \
+    --arg emoji "$SLACK_ICON_EMOJI" \
+    --arg config "$APP_CONFIG" \
     '[
       {ParameterKey: "SlackToken", ParameterValue: $token},
       {ParameterKey: "SlackChannel", ParameterValue: $channel},
@@ -73,7 +85,7 @@ lambda-deploy: lambda-build
     --tags project=whatsonrustytv \
     --no-fail-on-empty-changeset
   rm -f /tmp/whatsonrustytv-params.json /tmp/whatsonrustytv-packaged.yaml
-  echo "Deploy complete. APP_CONFIG set from config.json."
+  echo "Deploy complete. All config read from config.json."
 
 # Start local Lambda emulator (requires cargo-lambda).
 # Set SLACK_TOKEN, SLACK_CHANNEL, and optionally APP_CONFIG env vars first.

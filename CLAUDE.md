@@ -88,12 +88,12 @@ Lambda: APP_CONFIG env → Config → Pipeline → Slack blocks → Post to Slac
 
 ## Configuration
 
-`config.json` uses camelCase field names (serde `rename_all = "camelCase"`):
+`config.json` is the single source of truth for both local CLI and Lambda deployment. It is **not checked in** (contains secrets). Copy `config.example.json` to `config.json` to get started. Uses camelCase field names (serde `rename_all = "camelCase"`):
 
 ```json
 {
   "country": "US",
-  "timezone": "America/New_York",
+  "timezone": "America/Los_Angeles",
   "types": ["Scripted", "Reality"],
   "networks": ["HBO", "Netflix"],
   "languages": ["English"],
@@ -108,20 +108,22 @@ Lambda: APP_CONFIG env → Config → Pipeline → Slack blocks → Post to Slac
 }
 ```
 
-Environment variable overrides:
+Environment variable overrides (CLI):
 - `CONFIG_FILE` — Path to config file (default: `config.json`)
-- `SLACK_TOKEN` — Overrides `slack.token` (required for Lambda)
-- `SLACK_CHANNEL` — Overrides `slack.channelId` (required for Lambda)
-- `SLACK_USERNAME` — Overrides Slack bot display name (default: `WhatsOnTV`)
-- `SLACK_ICON_EMOJI` — Overrides Slack bot icon emoji
+- `SLACK_TOKEN` — Overrides `slack.token`
+- `SLACK_CHANNEL` — Overrides `slack.channelId`
 - `NO_COLOR` — Disables colored output
-- `LOG_FORMAT` — Set to `json` for structured JSON log output (for Lambda/CloudWatch)
-- `APP_CONFIG` — JSON-encoded config for Lambda (replaces `config.json`)
-- `DATE` — Override date for Lambda (format: `YYYY-MM-DD`)
+
+Lambda environment variables (set automatically by `just lambda-deploy` from `config.json`):
+- `APP_CONFIG` — JSON-encoded config (filtering options, no slack section)
+- `SLACK_TOKEN`, `SLACK_CHANNEL`, `SLACK_USERNAME`, `SLACK_ICON_EMOJI` — From `config.json` slack section
+- `DATE` — Optional date override (format: `YYYY-MM-DD`)
 
 ### Lambda Deployment
 
-The Lambda binary (`src/bin/lambda.rs`) is built with the `lambda` feature flag. Infrastructure is defined in `template.yaml` (SAM). SAM template parameters: `AppConfig`, `SlackToken`, `SlackChannel`, `SlackUsername`, `SlackIconEmoji`, `OperationsEmail`.
+The Lambda binary (`src/bin/lambda.rs`) is built with the `lambda` feature flag. Infrastructure is defined in `template.yaml` (SAM).
+
+`just lambda-deploy` reads `config.json` (both app config and slack credentials), builds the ARM64 binary, and deploys everything to AWS. No manual env vars needed.
 
 ## Testing
 
