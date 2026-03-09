@@ -70,21 +70,21 @@ impl Default for AppConfig {
 /// Resolve Slack config from `AppConfig`, with env var overrides.
 /// `SLACK_TOKEN` overrides `config.slack.token`.
 /// `SLACK_CHANNEL` overrides `config.slack.channel_id`.
+/// Falls back to env-var-only config if no slack section in config.json.
 pub fn resolve_slack_config(config: &AppConfig) -> Result<SlackConfig> {
-  let base = config
-    .slack
-    .clone()
-    .context("No Slack configuration found in config.json")?;
-
-  let token = std::env::var("SLACK_TOKEN").unwrap_or(base.token);
-  let channel_id = std::env::var("SLACK_CHANNEL").unwrap_or(base.channel_id);
-
-  Ok(SlackConfig {
-    token,
-    channel_id,
-    username: base.username,
-    icon_emoji: base.icon_emoji,
-  })
+  match &config.slack {
+    Some(base) => {
+      let token = std::env::var("SLACK_TOKEN").unwrap_or_else(|_| base.token.clone());
+      let channel_id = std::env::var("SLACK_CHANNEL").unwrap_or_else(|_| base.channel_id.clone());
+      Ok(SlackConfig {
+        token,
+        channel_id,
+        username: base.username.clone(),
+        icon_emoji: base.icon_emoji.clone(),
+      })
+    }
+    None => resolve_slack_config_from_env(),
+  }
 }
 
 /// Load config from a JSON file. Returns default config if file doesn't exist.
