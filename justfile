@@ -40,9 +40,40 @@ hook-install:
 lambda-build:
   cargo lambda build --release --arm64 --features lambda --bin lambda
 
-# Deploy Lambda via SAM
+# Deploy Lambda via SAM (reads config.json, requires SLACK_TOKEN and SLACK_CHANNEL env vars)
 lambda-deploy: lambda-build
-  sam deploy --guided
+  #!/usr/bin/env bash
+  set -euo pipefail
+  # Build params file from config.json + env vars (avoids SAM JSON quoting issues)
+  jq -n \
+    --arg token "${SLACK_TOKEN}" \
+    --arg channel "${SLACK_CHANNEL}" \
+    --arg username "${SLACK_USERNAME:-WhatsOnTV}" \
+    --arg emoji "${SLACK_ICON_EMOJI:-:tv:}" \
+    --arg config "$(jq -c 'del(.slack)' config.json)" \
+    '[
+      {ParameterKey: "SlackToken", ParameterValue: $token},
+      {ParameterKey: "SlackChannel", ParameterValue: $channel},
+      {ParameterKey: "SlackUsername", ParameterValue: $username},
+      {ParameterKey: "SlackIconEmoji", ParameterValue: $emoji},
+      {ParameterKey: "AppConfig", ParameterValue: $config}
+    ]' > /tmp/whatsonrustytv-params.json
+  # Package and upload the Lambda artifact
+  sam package \
+    --region us-east-2 \
+    --resolve-s3 \
+    --output-template-file /tmp/whatsonrustytv-packaged.yaml
+  # Deploy via CloudFormation (handles JSON params correctly via file://)
+  aws cloudformation deploy \
+    --stack-name whatsonrustytv \
+    --region us-east-2 \
+    --template-file /tmp/whatsonrustytv-packaged.yaml \
+    --capabilities CAPABILITY_IAM \
+    --parameter-overrides file:///tmp/whatsonrustytv-params.json \
+    --tags project=whatsonrustytv \
+    --no-fail-on-empty-changeset
+  rm -f /tmp/whatsonrustytv-params.json /tmp/whatsonrustytv-packaged.yaml
+  echo "Deploy complete. APP_CONFIG set from config.json."
 
 # Start local Lambda emulator (requires cargo-lambda).
 # Set SLACK_TOKEN, SLACK_CHANNEL, and optionally APP_CONFIG env vars first.
