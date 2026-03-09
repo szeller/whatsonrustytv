@@ -39,6 +39,11 @@ jobs:
       - name: Run coverage
         run: cargo tarpaulin --out xml --out html --output-dir coverage --fail-under 80
 
+      - name: Install Zig
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.13.0
+
       - name: Install cargo-lambda
         uses: taiki-e/install-action@cargo-lambda
 
