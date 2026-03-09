@@ -88,7 +88,7 @@ lambda-deploy: lambda-build
   echo "Deploy complete. All config read from config.json."
 
 # Start local Lambda emulator (requires cargo-lambda).
-# Set SLACK_TOKEN, SLACK_CHANNEL, and optionally APP_CONFIG env vars first.
+# Set SLACK_TOKEN and SLACK_CHANNEL env vars (or use config.json slack section via CLI instead).
 lambda-watch:
   cargo lambda watch --features lambda --bin lambda
 
