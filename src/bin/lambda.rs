@@ -2,12 +2,8 @@ use lambda_runtime::{Error, LambdaEvent, service_fn};
 use serde_json::Value;
 
 use whatsonrustytv::api::client::ReqwestClient;
-use whatsonrustytv::config::{
-  load_config_from_env, options_from_config, resolve_slack_config_from_env,
-};
-use whatsonrustytv::run_schedule_pipeline;
-use whatsonrustytv::slack::client::send_slack_message;
-use whatsonrustytv::slack::formatter::format_slack_blocks;
+use whatsonrustytv::config::{load_config_from_env, resolve_slack_config_from_env};
+use whatsonrustytv::run_lambda_handler;
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {
@@ -27,39 +23,29 @@ async fn handler(event: LambdaEvent<Value>) -> Result<Value, Error> {
   let request_id = &event.context.request_id;
   tracing::info!(request_id, "Lambda invoked");
 
-  match run_handler().await {
-    Ok(date) => {
-      tracing::info!(request_id, date, "Lambda completed successfully");
-      Ok(serde_json::json!({
-        "statusCode": 200,
-        "body": format!("Schedule sent for {date}")
-      }))
-    }
-    Err(e) => {
-      tracing::error!(request_id, error = %e, "Lambda failed");
-      Ok(serde_json::json!({
-        "statusCode": 500,
-        "body": format!("Error: {e}")
-      }))
-    }
-  }
-}
-
-async fn run_handler() -> Result<String, Error> {
   let config = load_config_from_env();
-  let date_override = std::env::var("DATE").ok();
-  let options = options_from_config(&config, date_override.as_deref());
-  let date = options.date.clone();
-
-  tracing::debug!(?options, "Resolved options");
-
   let slack_config = resolve_slack_config_from_env()?;
-
+  let date_override = std::env::var("DATE").ok();
   let client = ReqwestClient::new();
-  let network_groups = run_schedule_pipeline(&client, &options).await?;
 
-  let blocks = format_slack_blocks(&network_groups, &date);
-  send_slack_message(&slack_config, blocks, &date).await?;
+  let result = run_lambda_handler(
+    &client,
+    &config,
+    &slack_config,
+    date_override.as_deref(),
+    None,
+  )
+  .await?;
 
-  Ok(date)
+  tracing::info!(
+    request_id,
+    date = result.date,
+    show_count = result.show_count,
+    "Lambda completed successfully"
+  );
+
+  Ok(serde_json::json!({
+    "statusCode": 200,
+    "body": format!("Schedule sent for {} ({} shows)", result.date, result.show_count)
+  }))
 }

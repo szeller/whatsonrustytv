@@ -12,9 +12,11 @@ use anyhow::Result;
 use api::client::HttpClient;
 use api::transform::transform_schedule;
 use api::tvmaze::{ScheduleItem, network_schedule_url, web_schedule_url};
+use config::{AppConfig, SlackConfig};
 use filters::apply_filters;
 use models::options::ShowOptions;
 use models::show::NetworkGroups;
+use slack::formatter::format_slack_blocks;
 use utils::network::group_by_network;
 
 /// Run the full schedule pipeline: fetch → transform → filter → group.
@@ -81,4 +83,42 @@ pub async fn run_schedule_pipeline(
   tracing::debug!(count = filtered.len(), "Shows after filtering");
 
   Ok(group_by_network(&filtered))
+}
+
+/// Result of a successful Lambda handler run.
+#[derive(Debug)]
+pub struct LambdaResult {
+  pub date: String,
+  pub show_count: usize,
+}
+
+/// Run the Lambda handler logic: pipeline → format → send to Slack.
+///
+/// Extracted from the Lambda binary for testability. Takes an `HttpClient` so
+/// tests can inject `FakeHttpClient`, and an optional `slack_api_url` for
+/// pointing at a mock Slack server in tests.
+pub async fn run_lambda_handler(
+  client: &(impl HttpClient + ?Sized),
+  config: &AppConfig,
+  slack_config: &SlackConfig,
+  date_override: Option<&str>,
+  slack_api_url: Option<&str>,
+) -> Result<LambdaResult> {
+  let options = config::options_from_config(config, date_override);
+  let date = options.date.clone();
+
+  tracing::debug!(?options, "Resolved options");
+
+  let network_groups = run_schedule_pipeline(client, &options).await?;
+
+  let show_count: usize = network_groups.values().map(Vec::len).sum();
+  let blocks = format_slack_blocks(&network_groups, &date);
+
+  if let Some(url) = slack_api_url {
+    slack::client::send_slack_message_to(url, slack_config, blocks, &date).await?;
+  } else {
+    slack::client::send_slack_message(slack_config, blocks, &date).await?;
+  }
+
+  Ok(LambdaResult { date, show_count })
 }

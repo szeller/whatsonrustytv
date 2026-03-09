@@ -11,9 +11,11 @@ Parameters:
     Type: String
     Description: Slack Bot OAuth token (xoxb-...)
     NoEcho: true
+    MinLength: 1
   SlackChannel:
     Type: String
     Description: Slack channel ID to post to
+    MinLength: 1
   SlackUsername:
     Type: String
     Description: Slack bot display name

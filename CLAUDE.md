@@ -136,3 +136,4 @@ The Lambda binary (`src/bin/lambda.rs`) is built with the `lambda` feature flag.
 - `tests/text_output_test.rs` — Full text rendering pipeline
 - `tests/slack_formatter_test.rs` — Full Slack block formatting and JSON serialization
 - `tests/transform_test.rs` — API response transformation with fixtures and builders
+- `tests/lambda_handler_test.rs` — Lambda handler end-to-end with `FakeHttpClient` and mock Slack
