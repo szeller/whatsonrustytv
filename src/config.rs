@@ -112,6 +112,60 @@ pub fn config_file_path() -> String {
   std::env::var("CONFIG_FILE").unwrap_or_else(|_| "config.json".to_string())
 }
 
+/// Load config from the `APP_CONFIG` environment variable (JSON string).
+/// Falls back to `AppConfig::default()` if the env var is missing or invalid.
+pub fn load_config_from_env() -> AppConfig {
+  if let Ok(json) = std::env::var("APP_CONFIG") {
+    serde_json::from_str(&json).unwrap_or_else(|e| {
+      tracing::warn!("Failed to parse APP_CONFIG: {e}, using defaults");
+      AppConfig::default()
+    })
+  } else {
+    tracing::debug!("APP_CONFIG not set, using defaults");
+    AppConfig::default()
+  }
+}
+
+/// Build [`ShowOptions`] directly from config (no CLI args).
+/// Used by Lambda handler where there are no CLI arguments.
+pub fn options_from_config(config: &AppConfig, date: Option<&str>) -> ShowOptions {
+  let date = date.map_or_else(
+    || today_date(config.timezone.as_deref()),
+    ToString::to_string,
+  );
+
+  ShowOptions {
+    date,
+    country: config.country.clone(),
+    timezone: config.timezone.clone(),
+    types: config.types.clone(),
+    networks: config.networks.clone(),
+    genres: config.genres.clone(),
+    languages: config.languages.clone(),
+    min_airtime: Some(config.min_airtime.clone()),
+    exclude_show_names: config.show_name_filter.clone(),
+  }
+}
+
+/// Resolve Slack config purely from environment variables.
+/// Required: `SLACK_TOKEN`, `SLACK_CHANNEL`.
+/// Optional: `SLACK_USERNAME` (default: `WhatsOnTV`), `SLACK_ICON_EMOJI`.
+pub fn resolve_slack_config_from_env() -> Result<SlackConfig> {
+  let token =
+    std::env::var("SLACK_TOKEN").context("SLACK_TOKEN environment variable is required")?;
+  let channel_id =
+    std::env::var("SLACK_CHANNEL").context("SLACK_CHANNEL environment variable is required")?;
+  let username = std::env::var("SLACK_USERNAME").unwrap_or_else(|_| "WhatsOnTV".to_string());
+  let icon_emoji = std::env::var("SLACK_ICON_EMOJI").ok();
+
+  Ok(SlackConfig {
+    token,
+    channel_id,
+    username,
+    icon_emoji,
+  })
+}
+
 /// Merge CLI args with config file to produce [`ShowOptions`].
 /// CLI values override config when non-empty.
 pub fn merge_options(config: &AppConfig, args: &CliArgs) -> ShowOptions {
@@ -374,5 +428,133 @@ mod tests {
     let args = default_cli_args();
     let opts = merge_options(&config, &args);
     assert_eq!(opts.exclude_show_names, vec!["Bad Show"]);
+  }
+
+  // --- load_config_from_env ---
+
+  #[test]
+  fn test_load_config_from_env_valid_json() {
+    temp_env::with_var(
+      "APP_CONFIG",
+      Some(r#"{"country":"GB","types":["Scripted"]}"#),
+      || {
+        let config = load_config_from_env();
+        assert_eq!(config.country, "GB");
+        assert_eq!(config.types, vec!["Scripted"]);
+      },
+    );
+  }
+
+  #[test]
+  fn test_load_config_from_env_invalid_json() {
+    temp_env::with_var("APP_CONFIG", Some("not json"), || {
+      let config = load_config_from_env();
+      assert_eq!(config.country, "US"); // default
+    });
+  }
+
+  #[test]
+  fn test_load_config_from_env_missing() {
+    temp_env::with_var("APP_CONFIG", None::<&str>, || {
+      let config = load_config_from_env();
+      assert_eq!(config.country, "US");
+      assert!(config.types.is_empty());
+    });
+  }
+
+  // --- options_from_config ---
+
+  #[test]
+  fn test_options_from_config_with_date() {
+    let config = AppConfig {
+      country: "GB".to_string(),
+      types: vec!["Scripted".to_string()],
+      networks: vec!["BBC".to_string()],
+      genres: vec!["Drama".to_string()],
+      languages: vec!["English".to_string()],
+      min_airtime: "20:00".to_string(),
+      show_name_filter: vec!["Bad Show".to_string()],
+      ..AppConfig::default()
+    };
+    let opts = options_from_config(&config, Some("2026-03-08"));
+    assert_eq!(opts.date, "2026-03-08");
+    assert_eq!(opts.country, "GB");
+    assert_eq!(opts.types, vec!["Scripted"]);
+    assert_eq!(opts.networks, vec!["BBC"]);
+    assert_eq!(opts.genres, vec!["Drama"]);
+    assert_eq!(opts.languages, vec!["English"]);
+    assert_eq!(opts.min_airtime, Some("20:00".to_string()));
+    assert_eq!(opts.exclude_show_names, vec!["Bad Show"]);
+  }
+
+  #[test]
+  fn test_options_from_config_without_date() {
+    let config = AppConfig::default();
+    let opts = options_from_config(&config, None);
+    // Should use today's date
+    assert_eq!(opts.date.len(), 10);
+    assert!(opts.date.contains('-'));
+  }
+
+  // --- resolve_slack_config_from_env ---
+
+  #[test]
+  fn test_resolve_slack_config_from_env_all_vars() {
+    temp_env::with_vars(
+      [
+        ("SLACK_TOKEN", Some("xoxb-test-env")),
+        ("SLACK_CHANNEL", Some("C456")),
+        ("SLACK_USERNAME", Some("EnvBot")),
+        ("SLACK_ICON_EMOJI", Some(":tv:")),
+      ],
+      || {
+        let slack = resolve_slack_config_from_env().unwrap();
+        assert_eq!(slack.token, "xoxb-test-env");
+        assert_eq!(slack.channel_id, "C456");
+        assert_eq!(slack.username, "EnvBot");
+        assert_eq!(slack.icon_emoji, Some(":tv:".to_string()));
+      },
+    );
+  }
+
+  #[test]
+  fn test_resolve_slack_config_from_env_missing_token() {
+    temp_env::with_vars(
+      [("SLACK_TOKEN", None), ("SLACK_CHANNEL", Some("C456"))],
+      || {
+        let result = resolve_slack_config_from_env();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().to_string().contains("SLACK_TOKEN"));
+      },
+    );
+  }
+
+  #[test]
+  fn test_resolve_slack_config_from_env_missing_channel() {
+    temp_env::with_vars(
+      [("SLACK_TOKEN", Some("xoxb-test")), ("SLACK_CHANNEL", None)],
+      || {
+        let result = resolve_slack_config_from_env();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().to_string().contains("SLACK_CHANNEL"));
+      },
+    );
+  }
+
+  #[test]
+  fn test_resolve_slack_config_from_env_defaults() {
+    temp_env::with_vars(
+      [
+        ("SLACK_TOKEN", Some("xoxb-test")),
+        ("SLACK_CHANNEL", Some("C789")),
+        ("SLACK_USERNAME", None),
+        ("SLACK_ICON_EMOJI", None),
+      ],
+      || {
+        let slack = resolve_slack_config_from_env().unwrap();
+        assert_eq!(slack.username, "WhatsOnTV");
+        assert!(slack.icon_emoji.is_none());
+      },
+    );
   }
 }

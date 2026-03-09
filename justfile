@@ -35,3 +35,11 @@ prep: fmt lint test
 # Install git pre-commit hook
 hook-install:
   bash scripts/install-hooks.sh
+
+# Build Lambda binary for ARM64 (requires cargo-lambda)
+lambda-build:
+  cargo lambda build --release --arm64 --features lambda --bin lambda
+
+# Deploy Lambda via SAM
+lambda-deploy: lambda-build
+  sam deploy --guided

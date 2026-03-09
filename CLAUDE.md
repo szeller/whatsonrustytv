@@ -38,13 +38,21 @@ just prep         # Format + lint + test
 just hook-install  # Install pre-commit hook that runs `just ci`
 ```
 
+### Lambda
+
+```bash
+just lambda-build   # Build Lambda binary for ARM64 (requires cargo-lambda)
+just lambda-deploy  # Build + deploy via SAM
+```
+
 ## Architecture
 
 ### Module Structure
 
 - `src/api/` — HTTP client trait (`HttpClient`), TVMaze API types, response transformation
 - `src/cli.rs` — CLI argument parsing via clap derive API
-- `src/config.rs` — `AppConfig` loaded from `config.json`, merged with CLI args into `ShowOptions`
+- `src/bin/lambda.rs` — AWS Lambda handler binary (built with `--features lambda`)
+- `src/config.rs` — `AppConfig` loaded from `config.json` or `APP_CONFIG` env var, merged with CLI args into `ShowOptions`
 - `src/filters/` — Composable filter pipeline: dedup → valid episodes → type → network → genre → language → airtime → name exclusion
 - `src/formatters/` — Text output: `StyleService` trait (colored/plain), show line formatting, header/footer rendering
 - `src/slack/` — Slack output: Block Kit types, formatter, API client
@@ -57,6 +65,8 @@ just hook-install  # Install pre-commit hook that runs `just ci`
 CLI args → Config merge → Parallel API fetch (network + web schedules)
   → Transform → Filter pipeline → Group by network
   → Render (console text OR Slack blocks)
+
+Lambda: APP_CONFIG env → Config → Pipeline → Slack blocks → Post to Slack
 ```
 
 ### Key Patterns
@@ -90,10 +100,18 @@ CLI args → Config merge → Parallel API fetch (network + web schedules)
 
 Environment variable overrides:
 - `CONFIG_FILE` — Path to config file (default: `config.json`)
-- `SLACK_TOKEN` — Overrides `slack.token`
-- `SLACK_CHANNEL` — Overrides `slack.channelId`
+- `SLACK_TOKEN` — Overrides `slack.token` (required for Lambda)
+- `SLACK_CHANNEL` — Overrides `slack.channelId` (required for Lambda)
+- `SLACK_USERNAME` — Overrides Slack bot display name (default: `WhatsOnTV`)
+- `SLACK_ICON_EMOJI` — Overrides Slack bot icon emoji
 - `NO_COLOR` — Disables colored output
 - `LOG_FORMAT` — Set to `json` for structured JSON log output (for Lambda/CloudWatch)
+- `APP_CONFIG` — JSON-encoded config for Lambda (replaces `config.json`)
+- `DATE` — Override date for Lambda (format: `YYYY-MM-DD`)
+
+### Lambda Deployment
+
+The Lambda binary (`src/bin/lambda.rs`) is built with the `lambda` feature flag. Infrastructure is defined in `template.yaml` (SAM). SAM template parameters: `AppConfig`, `SlackToken`, `SlackChannel`, `SlackUsername`, `SlackIconEmoji`, `OperationsEmail`.
 
 ## Testing
 
