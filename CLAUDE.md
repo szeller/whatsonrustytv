@@ -38,13 +38,31 @@ just prep         # Format + lint + test
 just hook-install  # Install pre-commit hook that runs `just ci`
 ```
 
+### Lambda
+
+```bash
+just lambda-build         # Build Lambda binary for ARM64 (requires cargo-lambda)
+just lambda-deploy        # Build + deploy via SAM (reads config.json)
+
+# Local testing with cargo-lambda emulator:
+just lambda-watch         # Start local emulator (in one terminal)
+just lambda-invoke-local  # Invoke it (in another terminal)
+
+# Smoke test via CLI (same pipeline, no Lambda runtime):
+just run --slack          # Uses config.json for everything
+
+# Test deployed Lambda on AWS:
+just lambda-invoke        # Invoke and show response JSON
+```
+
 ## Architecture
 
 ### Module Structure
 
 - `src/api/` — HTTP client trait (`HttpClient`), TVMaze API types, response transformation
 - `src/cli.rs` — CLI argument parsing via clap derive API
-- `src/config.rs` — `AppConfig` loaded from `config.json`, merged with CLI args into `ShowOptions`
+- `src/bin/lambda.rs` — AWS Lambda handler binary (built with `--features lambda`)
+- `src/config.rs` — `AppConfig` loaded from `config.json` or `APP_CONFIG` env var, merged with CLI args into `ShowOptions`
 - `src/filters/` — Composable filter pipeline: dedup → valid episodes → type → network → genre → language → airtime → name exclusion
 - `src/formatters/` — Text output: `StyleService` trait (colored/plain), show line formatting, header/footer rendering
 - `src/slack/` — Slack output: Block Kit types, formatter, API client
@@ -57,6 +75,8 @@ just hook-install  # Install pre-commit hook that runs `just ci`
 CLI args → Config merge → Parallel API fetch (network + web schedules)
   → Transform → Filter pipeline → Group by network
   → Render (console text OR Slack blocks)
+
+Lambda: APP_CONFIG env → Config → Pipeline → Slack blocks → Post to Slack
 ```
 
 ### Key Patterns
@@ -68,12 +88,12 @@ CLI args → Config merge → Parallel API fetch (network + web schedules)
 
 ## Configuration
 
-`config.json` uses camelCase field names (serde `rename_all = "camelCase"`):
+`config.json` is the single source of truth for both local CLI and Lambda deployment. It is **not checked in** (contains secrets). Copy `config.example.json` to `config.json` to get started. Uses camelCase field names (serde `rename_all = "camelCase"`):
 
 ```json
 {
   "country": "US",
-  "timezone": "America/New_York",
+  "timezone": "America/Los_Angeles",
   "types": ["Scripted", "Reality"],
   "networks": ["HBO", "Netflix"],
   "languages": ["English"],
@@ -88,12 +108,22 @@ CLI args → Config merge → Parallel API fetch (network + web schedules)
 }
 ```
 
-Environment variable overrides:
+Environment variable overrides (CLI):
 - `CONFIG_FILE` — Path to config file (default: `config.json`)
 - `SLACK_TOKEN` — Overrides `slack.token`
 - `SLACK_CHANNEL` — Overrides `slack.channelId`
 - `NO_COLOR` — Disables colored output
-- `LOG_FORMAT` — Set to `json` for structured JSON log output (for Lambda/CloudWatch)
+
+Lambda environment variables (set automatically by `just lambda-deploy` from `config.json`):
+- `APP_CONFIG` — JSON-encoded config (filtering options, no slack section)
+- `SLACK_TOKEN`, `SLACK_CHANNEL`, `SLACK_USERNAME`, `SLACK_ICON_EMOJI` — From `config.json` slack section
+- `DATE` — Optional date override (format: `YYYY-MM-DD`)
+
+### Lambda Deployment
+
+The Lambda binary (`src/bin/lambda.rs`) is built with the `lambda` feature flag. Infrastructure is defined in `template.yaml` (SAM).
+
+`just lambda-deploy` reads `config.json` (both app config and slack credentials), builds the ARM64 binary, and deploys everything to AWS. No manual env vars needed.
 
 ## Testing
 
@@ -118,3 +148,4 @@ Environment variable overrides:
 - `tests/text_output_test.rs` — Full text rendering pipeline
 - `tests/slack_formatter_test.rs` — Full Slack block formatting and JSON serialization
 - `tests/transform_test.rs` — API response transformation with fixtures and builders
+- `tests/lambda_handler_test.rs` — Lambda handler end-to-end with `FakeHttpClient` and mock Slack

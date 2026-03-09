@@ -3,6 +3,20 @@ name = "whatsonrustytv"
 version = "0.1.0"
 edition = "2024"
 description = "A CLI tool to display TV show schedules using TVMaze API"
+default-run = "whatsonrustytv"
+
+[features]
+default = []
+lambda = ["dep:lambda_runtime"]
+
+[[bin]]
+name = "whatsonrustytv"
+path = "src/main.rs"
+
+[[bin]]
+name = "lambda"
+path = "src/bin/lambda.rs"
+required-features = ["lambda"]
 
 [dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
@@ -18,11 +32,13 @@ anyhow = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 async-trait = "0.1"
+lambda_runtime = { version = "0.13", optional = true }
 
 [dev-dependencies]
 wiremock = "0.6"
 assert_cmd = "2"
 predicates = "3"
+temp-env = "0.3.6"
 
 [lints.rust]
 unsafe_code = "forbid"
