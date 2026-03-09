@@ -2,7 +2,7 @@
 
 [![CI Status](https://github.com/szeller/whatsonrustytv/actions/workflows/ci.yml/badge.svg)](https://github.com/szeller/whatsonrustytv/actions)
 
-A Rust CLI tool that fetches TV show schedules from the [TVMaze API](https://www.tvmaze.com/api) and displays them in the terminal or sends them to Slack. Supports filtering by network, type, genre, and language.
+A Rust CLI tool that fetches TV show schedules from the [TVMaze API](https://www.tvmaze.com/api) and displays them in the terminal or sends them to Slack. Supports filtering by network, type, genre, and language. Can also run as an AWS Lambda for daily automated Slack posts.
 
 ## Features
 
@@ -10,6 +10,7 @@ A Rust CLI tool that fetches TV show schedules from the [TVMaze API](https://www
 - Filter by network, show type, genre, and language
 - Colorized terminal output grouped by network
 - Slack integration with Block Kit formatting
+- AWS Lambda deployment for daily automated schedules
 - Respects `NO_COLOR` environment variable and `--no-color` flag
 
 ## Quick Start
@@ -21,7 +22,7 @@ cd whatsonrustytv
 cargo build --release
 
 # Copy and customize config
-cp config.json.example config.json  # or edit config.json directly
+cp config.example.json config.json
 
 # Run CLI
 cargo run
@@ -54,7 +55,7 @@ cargo run -- --slack -d 2026-02-22     # Send specific date to Slack
 
 ## Configuration
 
-Create `config.json` in the project root:
+`config.json` is the single source of truth for both CLI and Lambda. It is not checked in (contains secrets). Copy `config.example.json` to get started:
 
 ```json
 {
@@ -95,6 +96,18 @@ Environment variable overrides:
 - `SLACK_TOKEN` overrides `slack.token`
 - `SLACK_CHANNEL` overrides `slack.channelId`
 
+## Lambda Deployment
+
+The tool can run as an AWS Lambda function that posts the daily schedule to Slack automatically. Requires [cargo-lambda](https://www.cargo-lambda.info/) and [AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html).
+
+```bash
+just lambda-build    # Build Lambda binary for ARM64
+just lambda-deploy   # Build + deploy to AWS (reads config.json)
+just lambda-invoke   # Manually invoke deployed Lambda
+```
+
+`just lambda-deploy` reads everything from `config.json` — both filtering options and Slack credentials. Infrastructure is defined in `template.yaml` (SAM) and includes a CloudWatch Events rule that triggers daily at midnight UTC.
+
 ## Development
 
 Requires [Rust](https://www.rust-lang.org/tools/install) and [just](https://just.systems/).
@@ -116,9 +129,10 @@ just hook-install  # Install git pre-commit hook
 ```
 src/
 ├── api/                # HTTP client, TVMaze API types, transformations
+├── bin/
+│   └── lambda.rs       # AWS Lambda handler binary
 ├── cli.rs              # CLI argument parsing (clap)
 ├── config.rs           # Config loading and merging
-├── error.rs            # Error types
 ├── filters/            # Show filtering pipeline
 ├── formatters/         # Text output formatting and styling
 │   ├── output.rs       # Header/content/footer rendering
@@ -135,8 +149,10 @@ src/
 tests/
 ├── common/             # Shared test helpers and builders
 ├── filter_pipeline_test.rs   # Filter pipeline integration tests
+├── lambda_handler_test.rs    # Lambda handler integration tests
 ├── text_output_test.rs       # Text output integration tests
 └── slack_formatter_test.rs   # Slack formatter integration tests
+template.yaml               # SAM deployment template
 ```
 
 ## Architecture
@@ -145,6 +161,7 @@ tests/
 - **Trait-based styling**: `StyleService` trait enables colored/plain output
 - **Filter pipeline**: Composable filters (dedup, type, network, genre, language, airtime, name exclusion)
 - **Dual output**: Console text or Slack Block Kit, selected by `--slack` flag
+- **Lambda support**: Same pipeline runs as AWS Lambda via optional `lambda` feature flag
 
 ## License
 
