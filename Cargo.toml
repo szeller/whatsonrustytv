@@ -3,6 +3,7 @@ name = "whatsonrustytv"
 version = "0.1.0"
 edition = "2024"
 description = "A CLI tool to display TV show schedules using TVMaze API"
+default-run = "whatsonrustytv"
 
 [features]
 default = []

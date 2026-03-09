@@ -41,8 +41,18 @@ just hook-install  # Install pre-commit hook that runs `just ci`
 ### Lambda
 
 ```bash
-just lambda-build   # Build Lambda binary for ARM64 (requires cargo-lambda)
-just lambda-deploy  # Build + deploy via SAM
+just lambda-build         # Build Lambda binary for ARM64 (requires cargo-lambda)
+just lambda-deploy        # Build + deploy via SAM
+
+# Local testing (requires cargo-lambda + SLACK_TOKEN/SLACK_CHANNEL env vars):
+just lambda-watch         # Start local Lambda emulator (in one terminal)
+just lambda-invoke-local  # Invoke it (in another terminal)
+
+# Smoke test via CLI (same pipeline, no Lambda runtime):
+just run --slack          # Uses config.json for Slack credentials
+
+# Test deployed Lambda on AWS:
+just lambda-invoke        # Invoke and show response JSON
 ```
 
 ## Architecture

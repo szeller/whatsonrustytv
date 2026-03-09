@@ -43,3 +43,19 @@ lambda-build:
 # Deploy Lambda via SAM
 lambda-deploy: lambda-build
   sam deploy --guided
+
+# Start local Lambda emulator (requires cargo-lambda).
+# Set SLACK_TOKEN, SLACK_CHANNEL, and optionally APP_CONFIG env vars first.
+lambda-watch:
+  cargo lambda watch --features lambda --bin lambda
+
+# Invoke local Lambda emulator (run `just lambda-watch` in another terminal first)
+lambda-invoke-local:
+  cargo lambda invoke lambda --data-ascii '{}'
+
+# Invoke deployed Lambda on AWS and show the response
+lambda-invoke:
+  aws lambda invoke --function-name whatsonrustytv-daily-schedule \
+    --cli-binary-format raw-in-base64-out \
+    --payload '{}' \
+    /dev/stdout 2>/dev/null | jq .
